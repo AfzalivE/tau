@@ -17,7 +17,7 @@ pi install -l npm:pi-code-links
 ## Requirements
 
 - [Universal Ctags](https://ctags.io) on `PATH`, for example `brew install universal-ctags`. macOS ships BSD ctags in `/usr/bin`; the extension skips it and looks for Universal Ctags. Without it, Pi shows a warning and the transcript stays unchanged.
-- A terminal with OSC 8 hyperlink support, such as Ghostty, iTerm2, kitty, or WezTerm.
+- A terminal with OSC 8 hyperlink support, such as Ghostty, iTerm2, kitty, or WezTerm. Pi detects this support, and the extension leaves the transcript unchanged when detection fails. If your terminal supports OSC 8 but no links appear, start Pi with `PI_HYPERLINKS=1`, or set `"terminal": { "hyperlinks": true }` in `~/.pi/agent/settings.json`.
 - An interactive Pi session in a Git working tree. Print and RPC modes are unchanged.
 
 ## Usage

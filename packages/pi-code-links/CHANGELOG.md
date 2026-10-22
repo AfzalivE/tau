@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 
 ## [Unreleased]
 
+### Changed
+
+- Documented how to force hyperlinks when Pi does not detect a terminal's OSC 8 support.
+
 ## [0.1.1] - 2026-10-20
 
 ### Fixed
