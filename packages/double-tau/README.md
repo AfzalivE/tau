@@ -16,7 +16,6 @@ Install it alone or next to a Tau package such as `tau-all-agent`.
 
 | Extension    | Command         | Description                                                                                       |
 | ------------ | --------------- | ------------------------------------------------------------------------------------------------- |
-| `acp-client` | `/acp`          | Use Claude and Codex agents over the Agent Client Protocol, from the TUI or the `acp_agent` tool. |
 | `code-links` | `/code-links`   | Make file paths and code symbols in the transcript open in your editor. Requires Universal Ctags. |
 | `converge`   | `/converge`     | Run multiple planner personas and synthesize one recommended plan.                                |
 | `raw`        | `/raw`, `alt+r` | Open the full active-branch transcript in terminal scrollback for copying.                        |
@@ -40,42 +39,3 @@ Install it alone or next to a Tau package such as `tau-all-agent`.
 | `review-breaker`         | Break a large review branch into a temporary stack of smaller reviewer-friendly commits.   |
 | `td`                     | Todoist CLI for task and project management.                                               |
 | `tdc`                    | Comms CLI for Twist team messaging, threads, DMs, and search.                              |
-
-## ACP client
-
-The `acp-client` extension connects Pi to Claude and Codex agents over the [Agent Client Protocol](https://agentclientprotocol.com) via:
-
-- the `acp_agent` tool, which lets Pi delegate to Claude or Codex subagents; and
-- the `/acp` command, which lets you drive ACP agents directly from the TUI.
-
-### Usage
-
-```text
-/acp claude refactor the parser to be iterative
-/acp codex why does the build fail on node 24?
-/acp view codex-1
-/acp stop codex-1
-/acp stop
-```
-
-See `extensions/acp-client/README.md` in the package for full command, session, viewer, permission, and configuration details.
-
-### Configuration
-
-Optional, at `~/.pi/acp.json`:
-
-```json
-{
-  "agents": {
-    "claude": {
-      "env": { "ANTHROPIC_API_KEY": "..." }
-    },
-    "codex": {
-      "command": "/path/to/custom/codex-acp",
-      "args": []
-    }
-  }
-}
-```
-
-Both adapters are installed with this package and launched from their installed entry points. `command`/`args` replace that default launch; `env` is merged over the inherited environment. An `env`-only override keeps the installed adapter default.

@@ -25,6 +25,7 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 
 ### Removed
 
+- Removed the `acp-client` extension, its `/acp` command and `acp_agent` tool, and the bundled Claude and Codex ACP adapters from `double-tau`.
 - Removed the `afzal-tau-all-agent` and `afzal-tau-non-coding-agent` packages. Load `tau-all-agent` from this checkout instead, and filter out `memory` or skills in `settings.json`. The fork no longer publishes packages to npm.
 
 ### Security

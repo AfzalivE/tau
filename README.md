@@ -232,7 +232,6 @@ Bundled in `double-tau`.
 
 | Extension    | Command         | Description                                                                |
 | ------------ | --------------- | -------------------------------------------------------------------------- |
-| `acp-client` | `/acp`          | Use Claude and Codex agents over the Agent Client Protocol.                |
 | `code-links` | `/code-links`   | Open file paths and code symbols from the transcript in your editor.       |
 | `converge`   | `/converge`     | Run multiple planner personas and synthesize one recommended plan.         |
 | `raw`        | `/raw`, `alt+r` | Open the full active-branch transcript in terminal scrollback for copying. |
