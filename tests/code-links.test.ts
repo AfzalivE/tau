@@ -53,6 +53,7 @@ const sources = {
     "    get() = 12",
   ],
   "app/src/Fog.kt": ["class Fog {", "    fun dim() {}", "}"],
+  "docs/tide-chart.html": ["<!doctype html>", "<title>High tide at noon</title>"],
 };
 
 // Universal Ctags 6.2.1 output for the sources. Interface delegation drops the class scope of
@@ -303,6 +304,16 @@ describe("code-links", { concurrency: false }, () => {
       );
     });
   }
+
+  test("links HTML files to the browser while an editor is selected", async () => {
+    const pi = await start(repo);
+    await pi.command("vscode");
+    assert.equal(
+      pi.render("Open docs/tide-chart.html:2 beside app/src/Buoy.kt:2."),
+      `Open [docs/tide-chart.html:2](file://${path.join(repo, "docs/tide-chart.html")}) ` +
+        `beside [app/src/Buoy.kt:2](vscode://file${path.join(repo, "app/src/Buoy.kt")}:2).`,
+    );
+  });
 
   test("refreshes an edited file and redraws the transcript", async () => {
     const pi = await start(repo);

@@ -118,7 +118,9 @@ export default function codeLinks(pi: ExtensionAPI) {
 
   pi.registerMarkdownTransformer((markdown, context) => {
     if (!index || context.isStreaming || !getCapabilities().hyperlinks) return markdown;
-    return linkReferences(markdown, index, editors[editor]);
+    return linkReferences(markdown, index, (location) =>
+      isHtml(location.path) ? fileUrl(location.path) : editors[editor](location),
+    );
   });
 }
 
@@ -159,6 +161,11 @@ function isEditor(value: unknown): value is Editor {
 
 function jetbrains({ path: file, line, column }: Location) {
   return `idea://open?file=${encodeURIComponent(file)}${query("line", line)}${query("column", column)}`;
+}
+
+// HTML pages open in the default browser, which reads them better than an editor.
+function isHtml(file: string) {
+  return /\.html?$/i.test(file);
 }
 
 function fileUrl(file: string) {

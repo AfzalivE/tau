@@ -58,6 +58,8 @@ When a session starts, the extension indexes the files that Git tracks, plus unt
 
 `idea` and `studio` produce the same link. Every JetBrains IDE registers the `idea` scheme, and macOS sends it to one default app.
 
+`.html` and `.htm` files always link with `file://`, so they open in the default browser whichever editor you choose.
+
 The choice is saved in `code-links.json` in the Pi agent directory (`~/.pi/agent` by default).
 
 ## License

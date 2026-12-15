@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 
 ### Changed
 
+- Linked `.html` and `.htm` files with `file://` whichever editor is selected, so they open in the default browser.
 - Documented how to force hyperlinks when Pi does not detect a terminal's OSC 8 support.
 
 ## [0.1.1] - 2026-10-20

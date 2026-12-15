@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 
 ## [Unreleased]
 
+### Changed
+
+- [Code links](packages/pi-code-links/README.md) open `.html` and `.htm` files in the default browser, whichever editor is selected.
+
 ## [0.5.0] - 2026-12-14
 
 ### Added
