@@ -6,16 +6,26 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-14
+
 ### Added
 
-- Preserve monotonic per-lane Review timings and terminal execution identities in native sessions and exports, including failed and cancelled lanes.
+- Choose a model, thinking level, or transport for [compaction](README.md#compaction).
+- Click the subagent count or Review progress in fullscreen mode to show or hide each set of details independently of other tool output.
+- See how long each Review model and focus ran in saved sessions and HTML exports, including failed and cancelled reviews. ([#23](https://github.com/goncalossilva/tau/pull/23))
 
 ### Changed
 
+- Stop an active loop from the `/loop` menu or with the displayed interrupt key without cancelling current or queued work.
+- Review’s testing focus now asks for missing tests only when it can identify a realistic failure that existing tests would miss. ([#22](https://github.com/goncalossilva/tau/pull/22))
+- Pi’s automatic terminal resume does not restore `--sandbox-config` or `TAU_TELEGRAM_DISABLE=1`. If you rely on either, [disable automatic resume for that invocation](extensions/sandbox/README.md).
 - Use GPT-6.2 Sol after GPT-6 Luna in Websearch's OpenAI and Codex fallback lists.
 
 ### Fixed
 
+- `/review` uses the selected model’s supported thinking levels for inherited settings and retries, and rejects an unsupported explicit level instead of silently running at another level.
+- Let `/branch` and `/worktree switch` start from an empty session before Pi has created its storage directory. `/branch` launch and recovery commands preserve the selected Pi profile and session directory.
+- Preserve Telegram messages and Review fix prompts when a local prompt starts at the same time.
 - Paint the `/usage` dialog’s padding so the transcript no longer shows through at its edges.
 - Rank Oracle releases numerically within capability tiers, including GPT-6.2 Astra/Sol, Claude Fable 5.2, and Gemini 4 Carbon/Neon/Argon. Exclude unknown model series.
 

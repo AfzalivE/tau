@@ -56,6 +56,7 @@ import { scriptedProvider, type Generation } from "../helpers/provider.js";
 import { holdShellWork } from "../helpers/shell.js";
 import { deadline } from "../helpers/async.js";
 import { openSelector } from "../helpers/dialog.js";
+import { clickWidgetHeader } from "../helpers/interactive.js";
 
 const spawn = childProcess.spawn;
 const execFileSync = childProcess.execFileSync;
@@ -363,6 +364,52 @@ describe("review", { concurrency: false }, () => {
     );
     assert.equal(app.mainRequests.length, 0);
     await assert.rejects(readFile(marker), { code: "ENOENT" });
+  });
+
+  test("clamps inherited native llama.cpp thinking against the refreshed catalog and retries at a supported level", async () => {
+    llama = await startLlamaRouter(directory, cwd, failures, (request) => {
+      if (request.chat_template_kwargs?.reasoning_effort === "xhigh") {
+        return {
+          error: {
+            code: "unsupported_reasoning",
+            param: "reasoning_effort",
+            message: "Reasoning level xhigh is not supported by this server.",
+          },
+        };
+      }
+      return { tool: "submit_review", payload: { findings: [] } };
+    });
+    const model = await llama.discover();
+    const selector = `${model.provider}/${model.id}`;
+    // The parent selected the same model when its catalog still offered high.
+    const staleModel = { ...model, thinkingLevelMap: { ...model.thinkingLevelMap, high: "high" } };
+    app = await openReview(
+      directory,
+      cwd,
+      failures,
+      [],
+      async () => [model],
+      undefined,
+      undefined,
+      staleModel,
+    );
+    app.session.setThinkingLevel("high");
+    assert.equal(app.session.thinkingLevel, "high");
+    await app.run("/review commit HEAD focus=general");
+
+    assert.deepEqual(
+      llama.requests.map(({ chat_template_kwargs }) => chat_template_kwargs),
+      [
+        { enable_thinking: true, reasoning_effort: "xhigh" },
+        { enable_thinking: true, reasoning_effort: "medium" },
+      ],
+      "the retry must skip unavailable high rather than letting Pi clamp it back to xhigh",
+    );
+    assert.ok(llama.requests.every(({ reasoning_effort }) => reasoning_effort === undefined));
+    const [lane] = app.report().details.execution!.lanes;
+    assert.equal(lane.requestedModel, `${selector}:high`);
+    assert.deepEqual(lane.executionModels, [`${selector}:xhigh`, `${selector}:medium`]);
+    assert.equal(lane.model, `${model.id}:medium`);
   });
 
   test("runs every saved model against every saved focus with normalized defaults", async () => {
@@ -696,6 +743,7 @@ describe("review", { concurrency: false }, () => {
         assert.match(app!.view(), /^ Review · [\u2800-\u28ff] deduplicating/u);
         assert.equal(app!.lines().length, 1, "finalization uses the same compact heading");
         assert.match(app!.activity()!, /^review deduplicating/);
+        assert.equal(app!.activities.at(-1)?.action, undefined);
         app!.handleActivity(true);
         assert.deepEqual(app!.lines(), [], "deduplication participates in collapsed activity");
         app!.ui.setToolsExpanded(true);
@@ -968,17 +1016,21 @@ describe("review", { concurrency: false }, () => {
     assert.equal(app.reports().length, 0, "the original round failure still propagates");
   });
 
-  test("retains null timing for lanes rejected before execution", async () => {
-    app = await openReview(directory, cwd, failures);
+  test("retains null timing when an explicit unsupported level is rejected before execution", async () => {
+    const model = { ...alternateReviewModel, thinkingLevelMap: { high: null, xhigh: "xhigh" } };
+    respond = () => submit([]);
+    app = await openReview(directory, cwd, failures, [], undefined, undefined, undefined, model);
     const end = app.nextEnd();
     await app.session.prompt(
-      `/review commit HEAD focus=general model=${reviewModel.provider}/${reviewModel.id}:high`,
+      `/review commit HEAD focus=general model=${model.provider}/${model.id}:high`,
     );
-    assert.equal((await deadline(end, "unsupported reasoning")).outcome, "failed");
+    const result = await deadline(end, "unsupported reasoning");
     await app.settle();
-    assert.equal(generations.length, 0);
+    assert.equal(children.length, 0, "explicit high must not start a child");
+    assert.equal(result.outcome, "failed");
     const report = app.reports().at(-1)!;
     assert.ok(report.type === "custom_message");
+    assert.match(String(report.content), /Reasoning level 'high' is not supported/);
     const details = report.details as { kind: string; execution: ReviewExecution };
     assert.equal(details.kind, "failure");
     assert.deepEqual(
@@ -1232,6 +1284,77 @@ describe("review", { concurrency: false }, () => {
       "Changed while reviewing\n",
     );
     assert.deepEqual(app.report(), report, "fixing does not rewrite the persisted review worklist");
+  });
+
+  test("delivers a fix after another extension wins prompt preflight", async () => {
+    const fixContext = "Keep the café open during repairs";
+    const tidePrompt = "Check tonight's tide before closing the café.";
+    const fixPreflight = deferred<string>();
+    const releaseFix = deferred<void>();
+    const tideStarted = deferred<void>();
+    const releaseTide = deferred<void>();
+    respond = () => submit([finding]);
+    app = await openReview(
+      directory,
+      cwd,
+      failures,
+      [assistantMessage("High tide is after closing."), assistantMessage("Expiry fixed.")],
+      undefined,
+      undefined,
+      undefined,
+      reviewModel,
+      {
+        tools: [],
+        extensions: [
+          (pi) => {
+            pi.on("input", async (event) => {
+              if (event.source !== "extension" || !event.text.includes(fixContext)) return;
+              fixPreflight.resolve(event.text);
+              await releaseFix.promise;
+            });
+            pi.registerCommand("check-tide", {
+              handler: async () => pi.sendUserMessage(tidePrompt),
+            });
+            pi.on("before_agent_start", async (event) => {
+              if (event.messageType !== "user" || event.prompt !== tidePrompt) return;
+              tideStarted.resolve();
+              await releaseTide.promise;
+            });
+          },
+        ],
+      },
+    );
+    await app.run("/review commit HEAD focus=general");
+
+    const queued = deferred<void>();
+    const unsubscribe = app.session.subscribe((event) => {
+      if (event.type === "queue_update") queued.resolve();
+    });
+    const fix = app.session.prompt(`/fix context="${fixContext}"`);
+    let fixPrompt: string;
+    try {
+      fixPrompt = await deadline(fixPreflight.promise, "fix input preflight");
+      assert.equal(app.session.isIdle, true);
+      await app.session.prompt("/check-tide");
+      await deadline(tideStarted.promise, "competing turn start");
+      releaseFix.resolve();
+      await deadline(queued.promise, "queued fix prompt");
+      assert.deepEqual(app.session.getSteeringMessages(), []);
+      assert.deepEqual(app.session.getFollowUpMessages(), [fixPrompt]);
+    } finally {
+      releaseFix.resolve();
+      releaseTide.resolve();
+      unsubscribe();
+      await deadline(fix, "fix completion");
+      await app.settle();
+    }
+
+    assert.equal(generations.length, 1, "the fix reuses the saved review");
+    assert.deepEqual(
+      app.mainRequests.map(({ context }) => contentText(context.messages.at(-1)!.content)),
+      [tidePrompt, fixPrompt],
+    );
+    assert.equal(app.session.pendingMessageCount, 0);
   });
 
   for (const later of ["usage", "conversation", "context_edit"] as const) {
@@ -1682,7 +1805,7 @@ describe("review", { concurrency: false }, () => {
     });
   }
 
-  test("keeps a quiet heading and aligned focus statuses readable at wide and narrow widths", async () => {
+  test("toggles Review details independently and keeps focus statuses readable", async () => {
     await writeFile(path.join(cwd, "new-ticket.txt"), "Review every angle of the café.\n");
     const focuses = ["general", "security", "reuse", "quality", "testing", "efficiency"];
     const replies = focuses.map(() => deferred<AssistantMessage>());
@@ -1709,17 +1832,14 @@ describe("review", { concurrency: false }, () => {
       assert.equal(app.activity(), "review 0/6 complete");
       app.handleActivity(true);
       assert.deepEqual(app.lines(), [], "only negotiated collapsed headings are hidden");
-      app.handleActivity(false);
-      assert.match(
-        app.view(),
-        /^ Review · 0\/6 complete/,
-        "nonembedding editors retain the header",
-      );
-      app.handleActivity(true);
-      app.ui.setToolsExpanded(true);
-      assert.equal(app.lines().length, 2, "wide reviews keep one row per model");
-      assert.match(app.view().split("\n")[1], /^   \S/);
-      const row = app.lines()[1];
+      const { action } = app.activities.at(-1)!;
+      assert.ok(action, "the composer count is clickable");
+      assert.equal(action.label, "review 0/6 complete");
+      action.onClick();
+      assert.equal(app.ui.getToolsExpanded(), false);
+      assert.equal(app.lines().length, 1, "the composer already displays the count");
+      assert.match(app.view(), /^   \S/);
+      const row = app.lines()[0];
       const spinner = stripVTControlCharacters(row).match(/[\u2800-\u28ff]/u)![0];
       assert.ok(row.includes(app.ui.theme.fg("accent", spinner)));
       assert.ok(row.includes(app.ui.theme.fg("text", "general")));
@@ -1736,18 +1856,37 @@ describe("review", { concurrency: false }, () => {
         stopReason: "error",
         errorMessage: "Fixture reviewer failed.",
       });
-      await app.waitForView((view) => view.includes("1/6 complete · 1 failed"));
+      await app.waitForView((view) => view.includes("✕"));
+      assert.equal(app.activity(), "review 1/6 complete · 1 failed");
       assert.ok(app.lines().some((line) => line.includes(app!.ui.theme.fg("error", "✕"))));
       replies[1].resolve(submit([]));
-      await app.waitForView((view) => view.includes("2/6 complete · 1 failed"));
+      await app.waitForView((view) => view.includes("✓"));
       assert.ok(app.lines().some((line) => line.includes(app!.ui.theme.fg("success", "✓"))));
-      app.ui.setToolsExpanded(false);
-      app.handleActivity(false);
-      assert.equal(app.lines().length, 1);
-      assert.match(app.view(), /^ Review · 2\/6 complete · 1 failed/);
-      app.handleActivity(true);
-      assert.deepEqual(app.lines(), []);
       assert.equal(app.activity(), "review 2/6 complete · 1 failed");
+      const { action: updatedAction } = app.activities.at(-1)!;
+      assert.ok(updatedAction);
+      assert.equal(updatedAction.label, "review 2/6 complete");
+      updatedAction.onClick();
+      assert.deepEqual(app.lines(), []);
+
+      app.handleActivity(false);
+      assert.match(app.view(), /^ Review · 2\/6 complete · 1 failed/);
+      app.clickReviewHeader();
+      assert.match(app.view(), /general/);
+      assert.equal(app.ui.getToolsExpanded(), false);
+
+      app.handleActivity(true);
+      app.ui.setToolsExpanded(true);
+      assert.match(app.view(), /general/);
+      app.ui.setToolsExpanded(false);
+      assert.deepEqual(app.lines(), [], "global collapse clears the local expansion");
+      app.ui.setToolsExpanded(true);
+      assert.equal(app.lines().length, 2, "wide reviews keep one row per model below the header");
+      assert.match(app.view(), /general/);
+      app.clickReviewHeader();
+      assert.equal(app.lines().length, 1, "only the header remains after hiding the rows");
+      assert.match(app.view(), /^ Review · 2\/6 complete · 1 failed/);
+      assert.equal(app.ui.getToolsExpanded(), true);
       assert.equal(app.press("\x1b"), true);
       const obsolete = app.confirmations.at(-1)!;
       for (const reply of replies.slice(2)) reply.resolve(submit([]));
@@ -1935,6 +2074,7 @@ describe("review", { concurrency: false }, () => {
         await app.session.prompt("/review commit HEAD focus=general");
         const signal = await deadline(ready.promise, "catalog refresh readiness");
         assert.equal(app.activity(), "review preparing");
+        assert.equal(app.activities.at(-1)?.action, undefined);
         assert.deepEqual(app.lines(), [], "preparation keeps its guard even without a header");
         app.ui.setToolsExpanded(true);
         assert.match(app.view(), /^ Review · preparing/);
@@ -2186,7 +2326,12 @@ async function openReview(
   const previousKeys = getKeybindings();
   const mainRequests: Generation[] = [];
   const notifications: { message: string; type?: string }[] = [];
-  const activities: { sessionKey: string; source: string; text?: string }[] = [];
+  const activities: {
+    sessionKey: string;
+    source: string;
+    text?: string;
+    action?: { label: string; onClick: () => void };
+  }[] = [];
   let activityHandled = false;
   const listeners = new Set<TerminalInputHandler>();
   const ends: { outcome: string }[] = [];
@@ -2423,6 +2568,7 @@ async function openReview(
         );
         return { content: entry.content as string, details: entry.details as ReviewMessageDetails };
       },
+      clickReviewHeader: () => clickWidgetHeader(widgets.get("review-progress")!, /^ Review · /),
       press(data: string) {
         for (const listener of listeners) {
           const result = listener(data);
