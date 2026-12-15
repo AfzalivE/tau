@@ -5,6 +5,8 @@ description: "Sentry CLI for issues, events, logs, and traces. Use when investig
 
 # Sentry CLI
 
+Run commands directly. The CLI detects the org and project from `.sentryclirc`, DSNs in `.env` or source, and the directory name. Do not list orgs and projects to find the target. Pass `<org>/<project>` only when the CLI cannot detect the target or picks the wrong one.
+
 ## Target Syntax
 
 Most commands accept a target argument:
