@@ -5,12 +5,14 @@ import {
   type SandboxRuntimeConfig,
   SandboxRuntimeConfigSchema,
 } from "@anthropic-ai/sandbox-runtime";
+import {
+  denyGlobRegex,
+  globToRegex,
+} from "@anthropic-ai/sandbox-runtime/dist/sandbox/glob-pattern.js";
 import { literalReadings } from "@anthropic-ai/sandbox-runtime/dist/sandbox/path-entries.js";
 import {
   containsGlobChars,
-  denyGlobRegex,
   globPatternBaseDir,
-  globToRegex,
   isAtOrUnder,
   normalizePathForSandbox,
   properAncestors,

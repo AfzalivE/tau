@@ -22,17 +22,14 @@ const execute = promisify(execFile);
 const assetsDirectory = fileURLToPath(new URL("../", import.meta.url));
 const workspaceManifest = findPackageJSON(import.meta.url)!;
 const runtimeName = "@anthropic-ai/sandbox-runtime";
-const runtimeVersion = "0.0.79";
+const runtimeVersion = "0.0.83";
 const packageNames = ["tau-coding-agent", "tau-all-agent"];
 const managerPath = "dist/sandbox/sandbox-manager.js";
-const linuxUtilsPath = "dist/sandbox/linux-sandbox-utils.js";
 const patchedPaths = [
   managerPath,
   "dist/sandbox/sandbox-manager.d.ts",
   "dist/sandbox/sandbox-config.d.ts",
   "dist/index.d.ts",
-  linuxUtilsPath,
-  "dist/sandbox/linux-sandbox-utils.d.ts",
   "dist/utils/which.js",
   "README.md",
 ];
@@ -288,24 +285,6 @@ describe("packaged sandbox runtime", { concurrency: false }, () => {
     assert.deepEqual(await readPatchedFiles(sourceRuntime), expectedFiles);
   });
 
-  test("Linux deny cleanup preserves preexisting files and removes owned absent mount points", async () => {
-    const script = path.join(directory, "cleanup.mjs");
-    await writeFile(script, cleanupProbe);
-    const sourceRuntime = path.join(fixture, "node_modules", runtimeName);
-    const releasedCwd = path.join(directory, "released-cleanup");
-    const patchedCwd = path.join(directory, "patched-cleanup");
-    await mkdir(releasedCwd);
-    await mkdir(patchedCwd);
-    // The same preservation assertion reproduces the released 0.0.79 deletion.
-    await assert.rejects(
-      run(process.execPath, [script, sourceRuntime], releasedCwd),
-      /preexisting empty read-only deny file must survive cleanup/,
-    );
-    await run("npm", ["run", "postinstall"]);
-    await run(process.execPath, [script, sourceRuntime], patchedCwd);
-    assert.deepEqual(await readPatchedFiles(sourceRuntime), expectedFiles);
-  });
-
   for (const fault of [
     "empty patch directory",
     "invalid patch",
@@ -323,7 +302,7 @@ describe("packaged sandbox runtime", { concurrency: false }, () => {
       if (fault === "unsupported version") {
         const runtimeManifest = path.join(fixture, "node_modules", runtimeName, "package.json");
         const manifest = await readJson(runtimeManifest);
-        manifest.version = "0.0.80";
+        manifest.version = "0.0.84";
         await writeJson(runtimeManifest, manifest);
       }
       if (fault === "drifted hunk") {
@@ -484,105 +463,6 @@ void ({ credentials: {
   // @ts-expect-error Credential files still require a mode.
   files: [{ path: '/tmp/kelp.key' }],
 } } satisfies SandboxCommandConfig);
-`;
-
-const cleanupProbe = `
-import assert from 'node:assert/strict';
-import childProcess from 'node:child_process';
-import { chmod, link, lstat, readFile, writeFile } from 'node:fs/promises';
-import { syncBuiltinESMExports } from 'node:module';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-// Real Linux helper generation/cleanup on this host, with no platform override.
-// Never execute the returned command or initialize native sandbox services.
-globalThis.fetch = () => { throw new Error('unexpected network request'); };
-const [, , runtime] = process.argv;
-const cwd = process.cwd();
-const cases = [
-  { name: 'legitimate-empty-0444.env', bytes: '', mode: 0o444 },
-  { name: 'empty-writable-0644.env', bytes: '', mode: 0o644 },
-  { name: 'nonempty-readonly-0444.env', bytes: 'eight small squid\\n', mode: 0o444 },
-  { name: 'hardlinked-empty-0444.env', bytes: '', mode: 0o444, linked: true },
-];
-for (const entry of cases) {
-  const file = path.join(cwd, entry.name);
-  await writeFile(file, entry.bytes, { flag: 'wx' });
-  await chmod(file, entry.mode);
-  if (entry.linked) await link(file, path.join(cwd, 'retained-hardlink.env'));
-}
-const snapshot = async name => {
-  const file = path.join(cwd, name);
-  let stat;
-  try {
-    stat = await lstat(file);
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    return { exists: false };
-  }
-  return {
-    exists: true, bytes: await readFile(file), mode: stat.mode & 0o777,
-    device: stat.dev, inode: stat.ino, links: stat.nlink,
-  };
-};
-const before = await Promise.all(cases.map(entry => snapshot(entry.name)));
-assert.equal(before[0].links, 1);
-const absent = path.join(cwd, 'absent-denied.env');
-await assert.rejects(lstat(absent), { code: 'ENOENT' });
-
-// Guards, not substitutes: only the real fixture rg scan and shell lookup run.
-const { spawn, spawnSync } = childProcess;
-const blockedMethods = ['exec', 'execSync', 'execFile', 'execFileSync', 'fork'];
-const originals = blockedMethods.map(method => [method, childProcess[method]]);
-for (const method of blockedMethods) {
-  childProcess[method] = () => { throw new Error('unexpected external work: ' + method); };
-}
-childProcess.spawn = (command, args, options) => {
-  assert.equal(command, 'rg', 'unexpected asynchronous external work');
-  assert.ok(args.includes('--files'));
-  assert.equal(args.at(-1), cwd);
-  return spawn(command, args, options);
-};
-childProcess.spawnSync = (command, args, options) => {
-  assert.equal(command, 'which', 'unexpected synchronous external work');
-  assert.deepEqual(args, ['/bin/bash']);
-  return spawnSync(command, args, options);
-};
-syncBuiltinESMExports();
-try {
-  const { wrapCommandWithSandboxLinux, cleanupBwrapMountPoints } = await import(
-    pathToFileURL(path.join(runtime, '${linuxUtilsPath}'))
-  );
-  const profile = await wrapCommandWithSandboxLinux({
-    command: 'true', needsNetworkRestriction: false, allowAllUnixSockets: true,
-    binShell: '/bin/bash', bwrapPath: '/tau-not-executed/bwrap',
-    readConfig: { denyOnly: [], allowWithinDeny: [] },
-    writeConfig: { allowOnly: [cwd], denyWithinAllow: [...cases.map(entry => path.join(cwd, entry.name)), absent] },
-    ripgrepConfig: { command: 'rg', args: ['--no-config', '--no-ignore'] },
-  });
-  try {
-    assert.deepEqual(await Promise.all(cases.map(entry => snapshot(entry.name))), before, 'wrapping must preserve existing files');
-    assert.ok(profile.includes(absent), 'absent deny must remain in the generated policy');
-    await assert.rejects(lstat(absent), { code: 'ENOENT' });
-    // Substitute only bwrap's mount-point creation, not generation or cleanup.
-    await writeFile(absent, '', { flag: 'wx', mode: 0o444 });
-    await chmod(absent, 0o444);
-  } finally {
-    cleanupBwrapMountPoints();
-  }
-  await assert.rejects(lstat(absent), { code: 'ENOENT' }, 'owned absent mount point must be removed');
-  for (let index = 1; index < cases.length; index++) {
-    assert.deepEqual(await snapshot(cases[index].name), before[index], cases[index].name);
-  }
-  const preserved = await snapshot(cases[0].name);
-  assert.equal(preserved.exists, true, 'preexisting empty read-only deny file must survive cleanup');
-  assert.deepEqual(preserved, before[0], cases[0].name);
-} finally {
-  childProcess.spawn = spawn;
-  childProcess.spawnSync = spawnSync;
-  for (const [method, original] of originals) childProcess[method] = original;
-  syncBuiltinESMExports();
-}
 `;
 
 const profileProbe = `

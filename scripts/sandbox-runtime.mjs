@@ -7,7 +7,9 @@ import { promisify } from "node:util";
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtimeName = "@anthropic-ai/sandbox-runtime";
-const runtimeVersion = "0.0.79";
+const runtimeVersion = "0.0.83";
+/** Reviewed optional peers that Tau neither installs nor bundles. */
+const unbundledOptionalPeers = new Set(["@microsoft/mxc-sdk"]);
 const patchDirectory = path.join(rootDir, "patches");
 const exec = promisify(execFile);
 
@@ -72,10 +74,11 @@ async function resolvePackage(name, from) {
 async function copyPackage(pkg, destination, ancestors = new Set()) {
   if (ancestors.has(pkg.directory))
     throw new Error(`Cyclic runtime dependency: ${pkg.manifest.name}`);
-  if (
-    Object.keys(pkg.manifest.optionalDependencies ?? {}).length ||
-    Object.keys(pkg.manifest.peerDependencies ?? {}).length
-  ) {
+  const unreviewedPeers = Object.keys(pkg.manifest.peerDependencies ?? {}).filter(
+    (name) =>
+      !unbundledOptionalPeers.has(name) || !pkg.manifest.peerDependenciesMeta?.[name]?.optional,
+  );
+  if (Object.keys(pkg.manifest.optionalDependencies ?? {}).length || unreviewedPeers.length) {
     throw new Error(
       `Review cross-platform bundling before adding optional/peer dependencies: ${pkg.manifest.name}`,
     );

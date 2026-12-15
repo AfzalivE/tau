@@ -96,7 +96,7 @@ export default function childProvider(pi: ExtensionAPI): void {
           policy,
           "one connection cannot mutate child policy",
         );
-        if (!allowed) throw new Error("aborted");
+        if (allowed !== true) throw new Error("aborted");
         return connectionCommand;
       }
       if (command !== approvalCommand) return reject("unplanned sandbox command", command);

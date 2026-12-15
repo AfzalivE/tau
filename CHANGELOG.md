@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 
 ### Changed
 
+- Update the sandbox runtime to [0.0.83](https://github.com/anthropics/sandbox-runtime/releases/tag/v0.0.83). On Linux, sandboxed commands can no longer create user or mount namespaces, so tools that sandbox themselves this way, such as Chromium, Electron, rootless Podman, or nested bubblewrap, stop working. A `denyWrite` path also takes precedence over an `allowWrite` path beneath it.
 - [Code links](packages/pi-code-links/README.md) open `.html` and `.htm` files in the default browser, whichever editor is selected.
 
 ## [0.5.0] - 2026-12-14

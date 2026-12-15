@@ -3721,9 +3721,10 @@ function sandboxBoundary(cwd: string, failures: unknown[]) {
   return Object.assign(state, {
     wrappers,
     spawnedScripts,
-    askNetwork(params: Parameters<SandboxAskCallback>[0]) {
+    /** Resolve as the runtime does: only `true` allows a connection. */
+    async askNetwork(params: Parameters<SandboxAskCallback>[0]) {
       assert.ok(askNetwork, "the runtime must register its network permission callback");
-      return askNetwork(params);
+      return (await askNetwork(params)) === true;
     },
     onCommandOutput(script: string, listener: () => void) {
       outputListeners.set(script, listener);
