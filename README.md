@@ -232,6 +232,8 @@ If you keep a separate personal agent-config repo, set up Tau-managed Codex and 
 
 That keeps the personal agent-config skills directory pointed at this checkout's `skills/` directory, links the personal `AGENTS.md` into Codex and Claude, and populates Claude's local skills directory with Tau skill symlinks.
 
+To refresh `pup`, `tdc`, and `sentry` tokens outside the Pi sandbox, install the `dev.tau.cli-token-refresh` LaunchAgent. See [scripts/README.md](scripts/README.md#cli-token-refresh-launchagent).
+
 Nightly vault maintenance also lives here:
 
 ```bash
