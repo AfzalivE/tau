@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 - Added per-session sandbox audit logs, an exclusion disable switch, and a strict standalone `sandbox-run` command.
 - Added the `fix-ci` skill for gated CI diagnosis, focused fixes, approved reruns, and post-push verification.
 - Added the `address-pr-comments` skill for gated PR feedback handling with per-change commits and replies.
+- Added the `orchestration` skill, which detects the host (Herdr app, Herdr TUI, Orca, or Rex) before it starts, hands off to, or supervises worker agents.
 
 ### Changed
 

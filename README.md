@@ -279,6 +279,7 @@ Bundled in `double-tau`.
 | `git-rebase-check`       | Verify that a rebased branch preserved the same cumulative patch.                          |
 | `git-worktree`           | Manage git worktrees for multiple branches in separate directories.                        |
 | `ms-openapi-explorer`    | Explore Microsoft Graph API v1.0 OpenAPI specs from cached YAML.                           |
+| `orchestration`          | Start, hand off to, or supervise worker agents in Herdr, Orca, or Rex.                     |
 | `qmd`                    | Local semantic search engine for markdown knowledge bases.                                 |
 | `pup/datadog/dashboards` | Manage Datadog dashboards through the pup CLI and Datadog API.                             |
 | `review-breaker`         | Break a large review branch into a temporary stack of smaller reviewer-friendly commits.   |

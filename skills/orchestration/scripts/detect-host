@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Detect the orchestration host from this process's environment.
+# Prints one of: herdr-app, herdr, orca, rex (exit 0), or unknown (exit 1).
+# Inherited markers are not live checks. Several markers: print all, exit 2.
+set -uo pipefail
+
+hosts=()
+[[ -n "${HC_TERMINAL_ID:-}" ]] && hosts+=(herdr-app)
+[[ "${HERDR_ENV:-}" == 1 ]] && hosts+=(herdr)
+[[ -n "${ORCA_TERMINAL_HANDLE:-}" ]] && hosts+=(orca)
+command -v rex >/dev/null 2>&1 && hosts+=(rex)
+
+case ${#hosts[@]} in
+  0) printf 'unknown\n'; exit 1 ;;
+  1) printf '%s\n' "${hosts[0]}" ;;
+  *) printf '%s\n' "${hosts[@]}"; exit 2 ;;
+esac
