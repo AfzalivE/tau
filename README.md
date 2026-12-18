@@ -10,6 +10,7 @@ It takes Pi's minimal core and turns it into an opinionated, complete, polished 
 | `tau-all-agent`    | Full package.                                                |
 | `double-tau`       | Afzal's own extensions and skills, including the ACP client. |
 | `pi-code-links`    | Standalone `code-links` extension, published to npm.         |
+| `pi-omlx`          | Standalone oMLX model provider.                              |
 
 Fork-specific package/configuration details are grouped under [Fork-specific additions](#fork-specific-additions) below.
 
@@ -173,6 +174,7 @@ pi -e ./packages/tau-coding-agent
 pi -e ./packages/tau-all-agent
 pi -e ./packages/double-tau
 pi -e ./packages/pi-code-links
+pi -e ./packages/pi-omlx
 ```
 
 The source package manifests reference local resources so `pi -e ./packages/...` works from this checkout. Installation applies [version-pinned sandbox runtime patches](patches/README.md), using Git. `npm run package` stages self-contained publishable packages under `dist/`, including private copies of the patched runtime.
@@ -265,6 +267,10 @@ Bundled in `double-tau`.
 `code-links` is also published on its own as [`pi-code-links`](packages/pi-code-links/README.md): `pi install npm:pi-code-links`. To publish a new version, bump `packages/pi-code-links/package.json`, run `npm run package`, then run `npm publish --access public` in `dist/pi-code-links`.
 
 Code Links turns `src/Foo.kt:42`, `Foo.kt`, `Foo.bar()`, and `` `Foo` `` in finished user and assistant messages into terminal hyperlinks. It indexes the Git working tree with [Universal Ctags](https://ctags.io) at session start and updates a file's entries after `edit` or `write`. Bare names in prose and names defined in more than one file stay plain text. Links need a terminal with OSC 8 hyperlink support. If Pi does not detect that support, set `PI_HYPERLINKS=1` or `terminal.hyperlinks: true` in Pi settings. `/code-links` chooses `zed` (default), `vscode`, `vscode-insiders`, `vscodium`, `cursor`, `idea` or `studio` (IntelliJ IDEA, Android Studio, and other JetBrains IDEs, through `idea://`), `textmate`, `macvim`, `nova`, or `file`, saved in `code-links.json` in the Pi agent directory.
+
+### oMLX provider
+
+[`pi-omlx`](packages/pi-omlx/README.md) is a standalone package and is not bundled in `double-tau`. It adds an `omlx` provider for a local or remote [oMLX](https://github.com/jundot/omlx) server. Configure it with `/login omlx`. `/omlx` lists only oMLX models, selects one with a saved per-model thinking default, and loads or unloads models.
 
 ### Skills in this fork
 

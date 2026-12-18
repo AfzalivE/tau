@@ -1,0 +1,43 @@
+{
+  "name": "pi-omlx",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pi model provider for local or remote oMLX servers, with per-model thinking defaults and model loading",
+  "keywords": [
+    "apple-silicon",
+    "local-models",
+    "mlx",
+    "omlx",
+    "pi",
+    "pi-extension",
+    "pi-package",
+    "pi-provider"
+  ],
+  "homepage": "https://github.com/AfzalivE/tau/tree/main/packages/pi-omlx#readme",
+  "bugs": {
+    "url": "https://github.com/AfzalivE/tau/issues"
+  },
+  "license": "MIT",
+  "author": "Afzal Najam",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AfzalivE/tau.git",
+    "directory": "packages/pi-omlx"
+  },
+  "type": "module",
+  "dependencies": {
+    "proper-lockfile": "4.1.2"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "pi": {
+    "extensions": [
+      "../../extensions/omlx/index.ts"
+    ]
+  }
+}

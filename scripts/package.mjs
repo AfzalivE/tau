@@ -8,7 +8,13 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const packagesDir = path.join(rootDir, "packages");
 const distDir = path.join(rootDir, "dist");
 
-const packageNames = ["tau-coding-agent", "tau-all-agent", "double-tau", "pi-code-links"];
+const packageNames = [
+  "tau-coding-agent",
+  "tau-all-agent",
+  "double-tau",
+  "pi-code-links",
+  "pi-omlx",
+];
 const resourceTypes = ["extensions", "skills", "prompts", "themes"];
 
 await rm(distDir, { recursive: true, force: true });

@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.
 - Added the `fix-ci` skill for gated CI diagnosis, focused fixes, approved reruns, and post-push verification.
 - Added the `address-pr-comments` skill for gated PR feedback handling with per-change commits and replies.
 - Added the `orchestration` skill, which detects the host (Herdr app, Herdr TUI, Orca, or Rex) before it starts, hands off to, or supervises worker agents.
+- Added a standalone `pi-omlx` package with an `omlx` model provider for local or remote oMLX servers. `/login omlx` stores the server URL and API key. `/omlx` selects oMLX models with saved per-model thinking defaults, and loads or unloads them.
 - Added a `dev.tau.cli-token-refresh` LaunchAgent that refreshes `pup`, `tdc`, and `sentry` tokens outside the Pi sandbox before they expire.
 
 ### Changed
